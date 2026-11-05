@@ -58,6 +58,9 @@ export interface PaymentStatusResult {
   provider?: FiatProvider;
 }
 
+/** The backend's payments API serves DezenMart, DezenFoods and DezenExpress; this app is DezenFoods. */
+const PAYMENT_PRODUCT = 'dezenfood';
+
 const unwrap = <T,>(res: unknown): T => {
   const r = res as { data?: T } | T;
   return ((r as { data?: T })?.data ?? r) as T;
@@ -66,7 +69,7 @@ const unwrap = <T,>(res: unknown): T => {
 export const paymentsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getPaymentMethods: builder.query<PaymentMethodInfo[], void>({
-      query: () => '/payments/methods',
+      query: () => `/payments/methods?product=${PAYMENT_PRODUCT}`,
       transformResponse: (res: unknown) => {
         const d = unwrap<{ methods?: PaymentMethodInfo[] } | PaymentMethodInfo[]>(res);
         return Array.isArray(d) ? d : (d?.methods ?? []);
@@ -80,7 +83,7 @@ export const paymentsApi = baseApi.injectEndpoints({
         url: '/payments/fiat/initialize',
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body,
+        body: { product: PAYMENT_PRODUCT, ...body },
       }),
       transformResponse: (res: unknown) => unwrap<InitializeFiatPaymentResult>(res),
     }),

@@ -44,12 +44,12 @@ const walkthroughSteps: WalkthroughStep[] = [
   {
     title: "Pay Your Way 💳",
     description:
-      "Pay by card or bank transfer, use Pandascrow escrow, or pay with crypto where the vendor accepts it. You choose at checkout.",
+      "Pay by bank transfer into a one-time account number for your order. It's confirmed automatically.",
     icon: <HiCurrencyDollar className="w-12 h-12 text-Red" />,
     tips: [
-      "Card and bank payments through Korapay",
-      "Escrow payments through Pandascrow",
-      "Crypto wallet payments are optional",
+      "Transfer from any Nigerian bank app",
+      "Each order gets its own account number",
+      "Your money is held until you confirm delivery",
     ],
   },
   {

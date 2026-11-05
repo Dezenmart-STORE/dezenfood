@@ -23,8 +23,8 @@ const PROVIDER_COPY: Record<FiatProvider, { label: string; how: string }> = {
     how: "You'll be taken to Korapay's secure page to pay by card, bank transfer or pay-with-bank.",
   },
   pandascrow: {
-    label: "Pandascrow Escrow",
-    how: "Your money is held by Pandascrow in escrow and released to the vendor only after you confirm delivery.",
+    label: "Bank transfer",
+    how: "You'll get a one-time account number for this order. We hold your money and release it to the vendor only after you confirm delivery.",
   },
 };
 

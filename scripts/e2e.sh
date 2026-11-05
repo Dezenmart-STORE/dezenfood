@@ -2,7 +2,7 @@
 # Runs the frontend↔backend e2e suite against a fresh backend harness.
 #   BACKEND_DIR=/path/to/dezenmart-backend npm run test:e2e:full
 set -euo pipefail
-BACKEND_DIR="${BACKEND_DIR:-$(cd "$(dirname "$0")/../../personal/dezenmart-backend" 2>/dev/null && pwd || true)}"
+BACKEND_DIR="${BACKEND_DIR:-$(cd "$(dirname "$0")/../../dezenmart-backend" 2>/dev/null && pwd || true)}"
 [ -d "${BACKEND_DIR:-}" ] || { echo "Set BACKEND_DIR to the dezenmart-backend checkout"; exit 1; }
 
 OUT="$(mktemp /tmp/dezenfoods-e2e-XXXXXX.json)"

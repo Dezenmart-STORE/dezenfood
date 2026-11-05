@@ -61,15 +61,23 @@ const failure = async (p: Promise<unknown>) => {
 
 const control = (path: string, body?: unknown) =>
   fetch(env.control + path, { method: body ? 'POST' : 'GET', body: body ? JSON.stringify(body) : undefined }).then((r) => r.json());
-const payouts = async () => ((await control('/calls')) as { path: string; body: any }[]).filter((c) => c.path === '/wallet/payout');
+const payouts = async () => ((await control('/calls')) as { path: string; body: any }[]).filter((c) => c.path === '/bank/transfers');
 
+// Pandascrow's real deposit webhook: a flat body, HMAC-SHA256 over the raw bytes, plus a timestamp header.
+let nip = 0;
 const deposit = async (reference: string, amount: number) => {
-  const payload = { event: 'wallet.deposit.success', data: { reference, amount, currency: 'NGN' }, timestamp: Math.floor(Date.now() / 1000) };
-  const signature = crypto.createHmac('sha256', env.webhookSecret).update(JSON.stringify(payload)).digest('hex');
+  nip += 1;
+  const raw = JSON.stringify({
+    event: 'wallet.deposit.success', amount, currency: 'NGN', transaction_ref: reference, nipsessionid: `E2E-NIP-${Date.now()}-${nip}`,
+  });
   const res = await fetch(`${env.api}/payments/pandascrow/webhook`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-PANDASCROW-SIGNATURE': signature },
-    body: JSON.stringify(payload),
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Pandascrow-Signature': crypto.createHmac('sha256', env.webhookSecret).update(raw).digest('hex'),
+      'X-Pandascrow-Timestamp': String(Math.floor(Date.now() / 1000)),
+    },
+    body: raw,
   });
   return res.status;
 };
@@ -204,7 +212,7 @@ describe('DezenFoods frontend ↔ real backend', () => {
     expect(done.status).toBe('completed');
     const paid = await payouts();
     expect(paid).toHaveLength(1);
-    expect(paid[0].body).toMatchObject({ amount: '9000', currency: 'NGN', method: 'bank_transfer', destination: { account_number: '0123456789' } });
+    expect(paid[0].body).toMatchObject({ amount: '9000', currency: 'NGN', bank: { account_number: '0123456789' } });
   });
 
   it('order access: strangers see nothing, the marketplace site never sees food orders', async () => {
@@ -242,7 +250,7 @@ describe('DezenFoods frontend ↔ real backend', () => {
     expect(after.refund.status).toBe('sent');
     const sent = await payouts();
     expect(sent).toHaveLength(1);
-    expect(sent[0].body).toMatchObject({ amount: '10500', destination: { bank_code: '058', account_number: '0987654321' } });
+    expect(sent[0].body).toMatchObject({ amount: '10500', bank: { bank_code: '058', account_number: '0987654321' } });
   });
 
   it('buyer cancel: allowed before preparation, refused after', async () => {
@@ -300,9 +308,11 @@ describe('DezenFoods frontend ↔ real backend', () => {
     const pay: any = await mutate('buyer', paymentsApi.endpoints.initializeFiatPayment.initiate({
       orderId: order._id, provider: 'pandascrow', email: 'buyer@e2e.test', returnUrl: 'http://localhost:5199/payment/callback',
     }));
-    const payload = { event: 'wallet.deposit.success', data: { reference: pay.reference, amount: pay.amount, currency: 'NGN' }, timestamp: 1 };
+    const payload = { event: 'wallet.deposit.success', amount: pay.amount, currency: 'NGN', transaction_ref: pay.reference, nipsessionid: 'FORGED' };
     const forged = await fetch(`${env.api}/payments/pandascrow/webhook`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-PANDASCROW-SIGNATURE': 'f'.repeat(64) }, body: JSON.stringify(payload),
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Pandascrow-Signature': 'f'.repeat(64), 'X-Pandascrow-Timestamp': String(Math.floor(Date.now() / 1000)) },
+      body: JSON.stringify(payload),
     });
     expect(forged.status).toBe(401);
     const unsigned = await fetch(`${env.api}/payments/pandascrow/webhook`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });

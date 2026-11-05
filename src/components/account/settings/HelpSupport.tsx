@@ -32,11 +32,11 @@ const FAQS: { category: string; items: FAQ[] }[] = [
     items: [
       {
         q: 'How does escrow work?',
-        a: 'Your payment is held safely (with Pandascrow, or in a smart contract if you pay with crypto). It is only released to the vendor after you confirm delivery. Card and bank payments through Korapay are held by DezenFoods until you confirm.',
+        a: 'DezenFoods holds your payment and only releases it to the vendor after you confirm delivery. If the order is declined, cancelled or never arrives, you get your money back.',
       },
       {
         q: 'How can I pay?',
-        a: 'Pay by card or bank transfer (Korapay), through Pandascrow escrow, or with crypto stablecoins where the vendor accepts them. You choose at checkout.',
+        a: 'By bank transfer. After you place an order you get a one-time account number for the exact amount; pay into it from any Nigerian bank app and your order is confirmed automatically.',
       },
       {
         q: 'What happens if my payment fails?',
