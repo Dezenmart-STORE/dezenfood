@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import Container from "../components/common/Container";
 import {
@@ -12,16 +12,30 @@ import {
 import { CATEGORIES } from "../utils/categories";
 import { WEEKDAYS, type Weekday } from "../utils/food";
 import { FALLBACK_STATES } from "../components/account/address/constants";
-import { getErrorMessage } from "../utils/errors";
 import { useSEO } from "../hooks/useSEO";
 import { BRAND } from "../config/brand";
 
 const input =
   "w-full rounded-xl bg-[#3A3C41] px-3 py-3 text-sm text-white placeholder-gray-600 outline-none focus:ring-2 focus:ring-brand";
 
+/** Pull a readable message out of an RTK Query / fetch error. */
+function apiErrorMessage(err: unknown): string {
+  const e = err as { data?: { message?: unknown; error?: unknown; errors?: unknown }; error?: unknown; status?: unknown; message?: unknown };
+  const d = e?.data;
+  if (typeof d?.message === "string" && d.message) return d.message;
+  if (typeof d?.error === "string" && d.error) return d.error;
+  if (Array.isArray(d?.errors) && d.errors.length) {
+    return d.errors.map((x) => (typeof x === "string" ? x : (x as { message?: string })?.message ?? "")).filter(Boolean).join(". ");
+  }
+  if (e?.status === "FETCH_ERROR") return "Couldn't reach the server. Check your connection and try again.";
+  if (e?.status === 401) return "Please sign in again to submit your application.";
+  if (typeof e?.message === "string" && e.message) return e.message;
+  return "We couldn't submit your application. Please try again.";
+}
+
 function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
   return (
-    <div>
+    <div data-field-error={error ? "true" : undefined}>
       <label className="mb-1.5 block text-sm font-medium text-gray-300">{label}</label>
       {children}
       {error && <p className="mt-1.5 text-xs text-red-400" role="alert">{error}</p>}
@@ -53,6 +67,7 @@ export default function VendorApply() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [agreed, setAgreed] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
 
   const { data: lgas = [], isFetching: lgasLoading } = useGetStateLgasQuery(f.state, { skip: !f.state });
 
@@ -102,7 +117,16 @@ export default function VendorApply() {
     else if (!accountName) e.accountNumber = e.accountNumber || "Wait for the account name to appear, or check the details";
     if (!agreed) e.agreed = "Please accept the vendor terms";
     setErrors(e);
-    return Object.keys(e).length === 0;
+    const count = Object.keys(e).length;
+    if (count > 0) {
+      setSubmitError(`Please fix ${count} highlighted ${count === 1 ? "field" : "fields"} above before submitting.`);
+      // Errors render after this state update; scroll the first one into view.
+      requestAnimationFrame(() => {
+        formRef.current?.querySelector('[data-field-error="true"], [data-agree-error="true"]')
+          ?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+    }
+    return count === 0;
   };
 
   const submit = async (ev: FormEvent) => {
@@ -123,7 +147,7 @@ export default function VendorApply() {
       }).unwrap();
       navigate("/account?tab=5", { replace: true });
     } catch (err) {
-      setSubmitError(getErrorMessage(err) || "We couldn't submit your application. Please try again.");
+      setSubmitError(apiErrorMessage(err));
     }
   };
 
@@ -138,7 +162,7 @@ export default function VendorApply() {
         <h1 className="text-2xl font-bold text-white">Sell on {BRAND.name}</h1>
         <p className="mt-1 text-sm text-gray-400">Tell us about your kitchen or store. We review every application before you can list.</p>
 
-        <form onSubmit={submit} className="mt-6 space-y-5" noValidate>
+        <form ref={formRef} onSubmit={submit} className="mt-6 space-y-5" noValidate>
           <section className="space-y-3 rounded-2xl bg-[#292B30] p-4">
             <h2 className="text-sm font-semibold text-white">Your business</h2>
             <Field label="Business / kitchen name" error={errors.businessName}>
@@ -231,7 +255,7 @@ export default function VendorApply() {
             </Field>
           </section>
 
-          <label className="flex items-start gap-3 text-sm text-gray-300">
+          <label className="flex items-start gap-3 text-sm text-gray-300" data-agree-error={errors.agreed ? "true" : undefined}>
             <input type="checkbox" checked={agreed} onChange={(e) => { setAgreed(e.target.checked); setErrors((x) => ({ ...x, agreed: "" })); }} className="mt-0.5 accent-orange-500" />
             <span>
               I agree to the vendor terms, will prepare food safely and hygienically, and understand payments are released after buyers confirm delivery.
@@ -241,7 +265,7 @@ export default function VendorApply() {
 
           {submitError && <p className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400" role="alert">{submitError}</p>}
 
-          <button disabled={isLoading} className="w-full rounded-xl bg-brand py-3.5 text-sm font-bold text-white hover:bg-brand-hover disabled:opacity-50">
+          <button type="submit" disabled={isLoading} className="w-full rounded-xl bg-brand py-3.5 text-sm font-bold text-white hover:bg-brand-hover disabled:opacity-50">
             {isLoading ? "Submitting…" : "Submit application"}
           </button>
         </form>
