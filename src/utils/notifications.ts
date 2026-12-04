@@ -11,12 +11,14 @@ import {
   HiOutlineGift,
   HiOutlineCheckCircle,
   HiOutlineClock,
+  HiOutlineTrash,
 } from 'react-icons/hi';
 import type { IconType } from 'react-icons';
 
 // Account overview tab ids (see TAB_OPTIONS in pages/Account.tsx).
 const ACCOUNT_TAB_REWARDS = '2';
 const ACCOUNT_TAB_ORDER_HISTORY = '3';
+const ACCOUNT_TAB_SELL = '5';
 
 // ---------- Click handling ----------
 //
@@ -93,6 +95,10 @@ export function resolveNotificationAction(n: Notification): NotificationAction {
       return metadata?.productId
         ? { kind: 'navigate', to: `/product/${metadata.productId}` }
         : { kind: 'none' };
+
+    // An admin deleted one of the vendor's listings; the product page is gone, so open their menu.
+    case 'PRODUCT_REMOVED':
+      return { kind: 'navigate', to: `/account?tab=${ACCOUNT_TAB_SELL}&action=manage` };
 
     default:
       // Unknown but order-linked notifications still land somewhere useful.
@@ -184,6 +190,8 @@ export function getNotificationMeta(type: string): NotificationMeta {
       return { icon: HiOutlineUsers, color: 'text-yellow-400', bgColor: 'bg-yellow-500/20', label: 'Referral' };
     case 'PRODUCT':
       return { icon: HiOutlineCube, color: 'text-indigo-400', bgColor: 'bg-indigo-500/20', label: 'Product' };
+    case 'PRODUCT_REMOVED':
+      return { icon: HiOutlineTrash, color: 'text-red-400', bgColor: 'bg-red-500/20', label: 'Listing removed' };
     default:
       return { icon: HiOutlineInformationCircle, color: 'text-gray-400', bgColor: 'bg-gray-500/20', label: 'Update' };
   }

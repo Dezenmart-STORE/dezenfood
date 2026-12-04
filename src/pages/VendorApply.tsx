@@ -92,8 +92,17 @@ export default function VendorApply() {
     resolve({ bankCode: f.bankCode, accountNumber: f.accountNumber })
       .unwrap()
       .then((r) => { if (!stale) setAccountName(r.accountName); })
-      .catch(() => {
-        if (!stale) setErrors((e) => ({ ...e, accountNumber: "We couldn't verify this account. Check the bank and number." }));
+      .catch((err: { status?: unknown }) => {
+        if (stale) return;
+        // Only a 4xx is about the account itself; 5xx or a network failure is on our side.
+        const status = typeof err?.status === "number" ? err.status : 0;
+        const message =
+          status === 429
+            ? "Too many lookups. Please wait a minute and try again."
+            : status >= 400 && status < 500
+              ? "We couldn't verify this account. Check the bank and number."
+              : "Account verification is unavailable right now. Please try again shortly.";
+        setErrors((e) => ({ ...e, accountNumber: message }));
       });
     return () => { stale = true; };
   }, [f.bankCode, f.accountNumber, resolve]);

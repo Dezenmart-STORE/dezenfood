@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import Container from "../components/common/Container";
 import LoadingSpinner from "../components/common/LoadingSpinner";
 import { useAuth } from "../context/AuthContext";
@@ -13,6 +13,8 @@ import {
 import { formatNaira } from "../utils/food";
 import { getErrorMessage } from "../utils/errors";
 import type { Order } from "../utils/types";
+import type { VendorStatus } from "../store/api/vendorsApi";
+import VendorStatusBadge from "../components/admin/VendorStatusBadge";
 
 type Tab = "vendors" | "disputes" | "orders";
 
@@ -48,11 +50,24 @@ export default function Admin() {
   );
 }
 
+const VENDOR_FILTERS: { id: VendorStatus | "all"; label: string }[] = [
+  { id: "pending", label: "Pending" },
+  { id: "approved", label: "Approved" },
+  { id: "suspended", label: "Suspended" },
+  { id: "rejected", label: "Rejected" },
+  { id: "all", label: "All" },
+];
+
 function Vendors() {
-  const { data = [], isLoading } = useGetAdminVendorsQuery({ status: "pending" });
+  // Kept in the URL so coming back from a vendor's page lands on the same list.
+  const [params, setParams] = useSearchParams();
+  const filter = VENDOR_FILTERS.find((f) => f.id === params.get("vendors"))?.id ?? "pending";
+  const setFilter = (id: VendorStatus | "all") => setParams({ vendors: id }, { replace: true });
+  // currentData clears when the filter changes but survives a refetch, so approving doesn't flash a spinner.
+  const { currentData, isFetching } = useGetAdminVendorsQuery(filter === "all" ? undefined : { status: filter });
+  const data = currentData ?? [];
   const [review, { isLoading: busy }] = useReviewVendorMutation();
   const [error, setError] = useState<string | null>(null);
-  if (isLoading) return <LoadingSpinner />;
   const act = async (id: string, status: "approved" | "rejected") => {
     setError(null);
     let reason: string | undefined;
@@ -64,18 +79,34 @@ function Vendors() {
   };
   return (
     <div className="space-y-3">
+      <div className="flex flex-wrap gap-2">
+        {VENDOR_FILTERS.map((f) => (
+          <button key={f.id} onClick={() => setFilter(f.id)} aria-pressed={filter === f.id}
+            className={`rounded-full px-3 py-1 text-xs font-medium ${filter === f.id ? "bg-brand text-white" : "bg-[#292B30] text-gray-300 hover:text-white"}`}>
+            {f.label}
+          </button>
+        ))}
+      </div>
       {error && <p className="text-sm text-red-400" role="alert">{error}</p>}
-      {data.length === 0 && <p className="py-10 text-center text-sm text-gray-500">No pending applications.</p>}
-      {data.map((v) => (
+      {!currentData && isFetching ? <LoadingSpinner /> : data.length === 0 ? (
+        <p className="py-10 text-center text-sm text-gray-500">{filter === "pending" ? "No pending applications." : "No vendors here."}</p>
+      ) : data.map((v) => (
         <div key={v._id} className="rounded-2xl bg-[#292B30] p-4">
-          <p className="font-semibold text-white">{v.businessName}</p>
-          <p className="text-xs text-gray-400">{v.lga}, {v.state} · {v.phone}</p>
-          <p className="mt-2 text-sm text-gray-300">{v.description}</p>
-          <p className="mt-1 text-xs text-gray-500">{v.categories.join(", ")}</p>
-          {v.payoutAccount && <p className="mt-1 text-xs text-gray-500">Payout: {v.payoutAccount.bankName} · {v.payoutAccount.accountName} · {v.payoutAccount.accountNumberMasked}</p>}
+          <div className="flex items-start justify-between gap-3">
+            <Link to={`/admin/vendors/${v._id}`} className="font-semibold text-white hover:underline">{v.businessName}</Link>
+            <VendorStatusBadge status={v.status} />
+          </div>
+          <p className="text-xs text-gray-400">{[v.lga, v.state].filter(Boolean).join(", ")}{v.phone ? ` · ${v.phone}` : ""}</p>
+          {v.description && <p className="mt-2 line-clamp-2 text-sm text-gray-300">{v.description}</p>}
+          {v.categories?.length > 0 && <p className="mt-1 text-xs text-gray-500">{v.categories.join(", ")}</p>}
           <div className="mt-3 flex gap-2">
-            <button disabled={busy} onClick={() => act(v._id, "approved")} className="flex-1 rounded-xl bg-green-700 py-2 text-sm font-semibold text-white disabled:opacity-50">Approve</button>
-            <button disabled={busy} onClick={() => act(v._id, "rejected")} className="flex-1 rounded-xl border border-red-900/50 bg-red-900/20 py-2 text-sm font-semibold text-red-300 disabled:opacity-50">Reject</button>
+            <Link to={`/admin/vendors/${v._id}`} className="flex-1 rounded-xl bg-[#3A3C41] py-2 text-center text-sm font-semibold text-white">View details & products</Link>
+            {v.status === "pending" && (
+              <>
+                <button disabled={busy} onClick={() => act(v._id, "approved")} className="flex-1 rounded-xl bg-green-700 py-2 text-sm font-semibold text-white disabled:opacity-50">Approve</button>
+                <button disabled={busy} onClick={() => act(v._id, "rejected")} className="flex-1 rounded-xl border border-red-900/50 bg-red-900/20 py-2 text-sm font-semibold text-red-300 disabled:opacity-50">Reject</button>
+              </>
+            )}
           </div>
         </div>
       ))}

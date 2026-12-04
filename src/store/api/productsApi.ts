@@ -140,7 +140,9 @@ export const productsApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: (result, error, { id }) => [
         { type: "Product", id },
+        { type: "Products", id },
         { type: "Products", id: "LIST" },
+        { type: "Products", id: "SELLER" },
       ],
       async onQueryStarted({ id, data }, { dispatch, queryFulfilled }) {
         // Optimistically patch the single-product cache entry with form fields
@@ -175,6 +177,7 @@ export const productsApi = baseApi.injectEndpoints({
       invalidatesTags: (result, error, id) => [
         { type: "Product", id },
         { type: "Products", id: "LIST" },
+        { type: "Products", id: "SELLER" },
       ],
       async onQueryStarted(id, { dispatch, queryFulfilled }) {
         // Optimistically remove from the list cache

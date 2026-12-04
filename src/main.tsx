@@ -135,6 +135,7 @@ const VendorApply = lazy(() => import("./pages/VendorApply.tsx"));
 const VendorDashboard = lazy(() => import("./pages/VendorDashboard.tsx"));
 const VendorStore = lazy(() => import("./pages/VendorStore.tsx"));
 const Admin = lazy(() => import("./pages/Admin.tsx"));
+const AdminVendor = lazy(() => import("./pages/AdminVendor.tsx"));
 
 setupGlobalErrorHandling();
 
@@ -239,6 +240,7 @@ const router = createBrowserRouter([
           { path: "/vendor/apply", element: <VendorApply /> },
           { path: "/vendor", element: <VendorDashboard /> },
           { path: "/admin", element: <Admin /> },
+          { path: "/admin/vendors/:vendorId", element: <AdminVendor /> },
           { path: "/chat", element: <Chat /> },
           { path: "/chat/:userId", element: <ChatDetail /> },
         ],

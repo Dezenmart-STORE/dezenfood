@@ -1,5 +1,5 @@
 import { baseApi } from './baseApi';
-import type { Order } from '../../utils/types';
+import type { Order, Product } from '../../utils/types';
 import type { VendorProfile, VendorStatus } from './vendorsApi';
 
 const list = <T,>(res: unknown, key: string): T[] => {
@@ -19,12 +19,45 @@ const one = <T,>(res: unknown, key: string): T => {
 
 export type DisputeResolution = 'release_to_vendor' | 'refund_buyer';
 
+/** Admin responses populate the owning user, so the back office can contact them. */
+export type AdminVendor = Omit<VendorProfile, 'user'> & {
+  user: { _id: string; name?: string; email?: string } | string;
+};
+
 export const adminApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    getAdminVendors: builder.query<VendorProfile[], { status?: VendorStatus } | void>({
+    getAdminVendors: builder.query<AdminVendor[], { status?: VendorStatus } | void>({
       query: (arg) => `/admin/vendors${arg?.status ? `?status=${arg.status}` : ''}`,
-      transformResponse: (res: unknown) => list<VendorProfile>(res, 'vendors'),
+      transformResponse: (res: unknown) => list<AdminVendor>(res, 'vendors'),
       providesTags: [{ type: 'Admin', id: 'VENDORS' }],
+    }),
+    getAdminVendor: builder.query<AdminVendor, string>({
+      query: (id) => `/admin/vendors/${id}`,
+      transformResponse: (res: unknown) => one<AdminVendor>(res, 'vendor'),
+      providesTags: (_r, _e, id) => [{ type: 'Admin', id: `VENDOR-${id}` }],
+    }),
+    /** All of a vendor's listings, including ones they have hidden. */
+    getAdminVendorProducts: builder.query<Product[], string>({
+      query: (id) => `/admin/vendors/${id}/products`,
+      transformResponse: (res: unknown) => list<Product>(res, 'products'),
+      providesTags: (_r, _e, id) => [{ type: 'Admin', id: `VENDOR-PRODUCTS-${id}` }],
+    }),
+    /** Deletes the listing; the backend notifies the vendor in-app and by email. */
+    removeProductAsAdmin: builder.mutation<{ productId: string; productName: string }, { productId: string; vendorId: string; reason: string }>({
+      query: ({ productId, reason }) => ({
+        url: `/admin/products/${productId}/remove`,
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: { reason },
+      }),
+      transformResponse: (res: unknown) =>
+        ((res as { data?: unknown })?.data ?? res) as { productId: string; productName: string },
+      invalidatesTags: (_r, _e, { productId, vendorId }) => [
+        { type: 'Admin', id: `VENDOR-PRODUCTS-${vendorId}` },
+        { type: 'Product', id: productId },
+        { type: 'Products', id: 'LIST' },
+        { type: 'Products', id: 'SELLER' },
+      ],
     }),
     reviewVendor: builder.mutation<VendorProfile, { id: string; status: Extract<VendorStatus, 'approved' | 'rejected' | 'suspended'>; reason?: string }>({
       query: ({ id, ...body }) => ({
@@ -34,7 +67,7 @@ export const adminApi = baseApi.injectEndpoints({
         body,
       }),
       transformResponse: (res: unknown) => one<VendorProfile>(res, 'vendor'),
-      invalidatesTags: [{ type: 'Admin', id: 'VENDORS' }],
+      invalidatesTags: (_r, _e, { id }) => [{ type: 'Admin', id: 'VENDORS' }, { type: 'Admin', id: `VENDOR-${id}` }],
     }),
 
     getAdminDisputes: builder.query<Order[], void>({
@@ -63,6 +96,9 @@ export const adminApi = baseApi.injectEndpoints({
 
 export const {
   useGetAdminVendorsQuery,
+  useGetAdminVendorQuery,
+  useGetAdminVendorProductsQuery,
+  useRemoveProductAsAdminMutation,
   useReviewVendorMutation,
   useGetAdminDisputesQuery,
   useResolveDisputeMutation,

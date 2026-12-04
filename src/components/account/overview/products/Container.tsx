@@ -7,7 +7,7 @@ import LoadingSpinner from "../../../common/LoadingSpinner";
 import VendorGate from "./VendorGate";
 
 const CreateProduct = lazy(() => import("./CreateProduct"));
-const ProductList = lazy(() => import("../../../product/ProductList"));
+const MyProducts = lazy(() => import("./MyProducts"));
 
 const fallback = (
   <div className="flex justify-center items-center py-16">
@@ -20,8 +20,10 @@ const ProductContainer: React.FC = () => {
   const [activeSubTab, setActiveSubTab] = useState<"create" | "view">("create");
 
   useEffect(() => {
-    if (searchParams.get("action") === "create") {
-      setActiveSubTab("create");
+    const action = searchParams.get("action");
+    // "create" opens the form; "manage" opens the vendor's listings (e.g. from a notification).
+    if (action === "create" || action === "manage") {
+      setActiveSubTab(action === "create" ? "create" : "view");
       searchParams.delete("action");
       setSearchParams(searchParams, { replace: true });
     }
@@ -52,13 +54,7 @@ const ProductContainer: React.FC = () => {
             {activeSubTab === "create" ? (
               <CreateProduct onProductCreated={handleProductCreated} />
             ) : (
-              <ProductList
-                title="My Products"
-                className="mt-2"
-                isCategoryView={false}
-                showViewAll={false}
-                isUserProducts
-              />
+              <MyProducts onCreate={() => setActiveSubTab("create")} />
             )}
           </Suspense>
         </motion.div>
