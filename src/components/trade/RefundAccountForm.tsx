@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { useGetBanksQuery, useResolveBankAccountMutation, useSubmitRefundAccountMutation } from "../../store/api";
+import { useResolveBankAccountMutation, useSubmitRefundAccountMutation } from "../../store/api";
 import { formatNaira } from "../../utils/food";
 import { getErrorMessage } from "../../utils/errors";
 import type { Order } from "../../utils/types";
+import BankSelect from "../common/BankSelect";
 
 /**
  * Money is owed back to the buyer (declined, cancelled or disputed order) and
@@ -10,7 +11,6 @@ import type { Order } from "../../utils/types";
  * pays it out; the name shown here is the bank's, looked up server-side.
  */
 export default function RefundAccountForm({ order }: { order: Order }) {
-  const { data: banks = [] } = useGetBanksQuery();
   const [resolve, { isLoading: resolving }] = useResolveBankAccountMutation();
   const [submit, { isLoading: submitting }] = useSubmitRefundAccountMutation();
   const [bankCode, setBankCode] = useState("");
@@ -52,15 +52,15 @@ export default function RefundAccountForm({ order }: { order: Order }) {
       </p>
 
       <label className="mt-3 block text-xs text-gray-400" htmlFor="refund-bank">Bank</label>
-      <select
-        id="refund-bank"
-        value={bankCode}
-        onChange={(e) => { setBankCode(e.target.value); setAccountName(null); }}
-        className="mt-1 w-full rounded-lg border border-[#373A3F] bg-[#1a1c20] px-3 py-2 text-sm text-white outline-none focus:border-brand"
-      >
-        <option value="">Select your bank</option>
-        {banks.map((b) => <option key={b.code} value={b.code}>{b.name}</option>)}
-      </select>
+      <div className="mt-1">
+        <BankSelect
+          id="refund-bank"
+          value={bankCode}
+          onChange={(code) => { setBankCode(code); setAccountName(null); }}
+          placeholder="Select your bank"
+          inputClassName="w-full rounded-lg border border-[#373A3F] bg-[#1a1c20] px-3 py-2 text-sm text-white placeholder-gray-600 outline-none focus:border-brand"
+        />
+      </div>
 
       <label className="mt-3 block text-xs text-gray-400" htmlFor="refund-account">Account number</label>
       <input

@@ -45,6 +45,13 @@ export interface Bank {
   name: string;
 }
 
+/** Query for GET /vendors/banks: `search` matches name or code; without `sort` the provider's order is kept. */
+export interface BankListParams {
+  search?: string;
+  sort?: 'name' | 'code';
+  order?: 'asc' | 'desc';
+}
+
 const unwrap = <T,>(res: unknown, key?: string): T => {
   const r = res as Record<string, unknown>;
   const d = (r?.data ?? r) as Record<string, unknown>;
@@ -98,8 +105,18 @@ export const vendorsApi = baseApi.injectEndpoints({
       invalidatesTags: [{ type: 'Vendor', id: 'ME' }],
     }),
 
-    getBanks: builder.query<Bank[], void>({
-      query: () => '/vendors/banks',
+    getBanks: builder.query<Bank[], BankListParams | void>({
+      query: (params) => {
+        const p = params ?? {};
+        const search = p.search?.trim();
+        return {
+          url: '/vendors/banks',
+          params: {
+            ...(search ? { search } : {}),
+            ...(p.sort ? { sort: p.sort, order: p.order ?? 'asc' } : {}),
+          },
+        };
+      },
       transformResponse: (res: unknown) => {
         const d = unwrap<Bank[] | { banks?: Bank[] }>(res);
         return Array.isArray(d) ? d : (d?.banks ?? []);

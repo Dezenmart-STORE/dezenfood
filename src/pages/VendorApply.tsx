@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import Container from "../components/common/Container";
+import BankSelect from "../components/common/BankSelect";
 import {
   useApplyAsVendorMutation,
-  useGetBanksQuery,
   useGetMyVendorQuery,
   useGetNigerianStatesQuery,
   useGetStateLgasQuery,
@@ -52,7 +52,6 @@ export default function VendorApply() {
   const navigate = useNavigate();
   const { data: existing } = useGetMyVendorQuery();
   const [apply, { isLoading }] = useApplyAsVendorMutation();
-  const { data: banks = [], isError: banksFailed, isFetching: banksLoading, refetch: refetchBanks } = useGetBanksQuery();
   const [resolve, { isLoading: resolving }] = useResolveBankAccountMutation();
   const { data: fetchedStates = [] } = useGetNigerianStatesQuery();
   const states = fetchedStates.length ? fetchedStates : FALLBACK_STATES;
@@ -245,17 +244,7 @@ export default function VendorApply() {
             <h2 className="text-sm font-semibold text-white">Where we pay you</h2>
             <p className="text-xs text-gray-400">Payments are released here after buyers confirm delivery. The account name must match your business or your own name.</p>
             <Field label="Bank" error={errors.bankCode}>
-              <select className={input} value={f.bankCode} onChange={(e) => set("bankCode", e.target.value)}>
-                <option value="">Select bank</option>
-                {banks.map((b) => <option key={b.code} value={b.code}>{b.name}</option>)}
-              </select>
-              {banksLoading && banks.length === 0 && <p className="mt-1.5 text-xs text-gray-400">Loading banks…</p>}
-              {banksFailed && !banksLoading && banks.length === 0 && (
-                <p className="mt-1.5 text-xs text-red-400" role="alert">
-                  We couldn't load the bank list.{" "}
-                  <button type="button" onClick={() => refetchBanks()} className="underline hover:text-white">Try again</button>
-                </p>
-              )}
+              <BankSelect value={f.bankCode} onChange={(code) => set("bankCode", code)} inputClassName={input} />
             </Field>
             <Field label="Account number" error={errors.accountNumber}>
               <input className={input} inputMode="numeric" maxLength={10} value={f.accountNumber} onChange={(e) => set("accountNumber", e.target.value.replace(/\D/g, ""))} placeholder="10-digit account number" autoComplete="off" />
