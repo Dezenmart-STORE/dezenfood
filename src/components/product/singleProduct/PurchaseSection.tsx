@@ -16,7 +16,7 @@ import {
   HiCheckCircle,
 } from "react-icons/hi2";
 import { Product, ProductVariant } from "../../../utils/types";
-import { useCreateOrderMutation } from "../../../store/api";
+import { useCreateFoodOrderMutation } from "../../../store/api";
 import { useNavigate } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../../../hooks/redux";
 import { addToCart, conflictsWithCart } from "../../../store/slices/cartSlice";
@@ -34,7 +34,7 @@ import type { StableToken } from "../../../config/tokens";
 import QuantitySelector from "./QuantitySelector";
 import DeliveryAddressSelector from "./DeliveryAddressSelector";
 import LogisticsProviderSelector from "./LogisticsProviderSelector";
-import type { DeliveryAddress, AvailableProvider, CreateOrderParams } from "../../../utils/types";
+import type { DeliveryAddress, AvailableProvider, CreateFoodOrderParams } from "../../../utils/types";
 import { getErrorMessage } from "../../../utils/errors";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -285,7 +285,7 @@ export const PurchaseSectionProvider: React.FC<
   PurchaseSectionProps & { children: React.ReactNode }
 > = ({ product, selectedVariant, children }) => {
   const navigate = useNavigate();
-  const [createOrder] = useCreateOrderMutation();
+  const [createOrder] = useCreateFoodOrderMutation();
   const {
     convertPrice,
     formatPrice,
@@ -398,9 +398,21 @@ export const PurchaseSectionProvider: React.FC<
       const addr = state.selectedAddress;
       // The quoteId carries the chosen logistics provider; the delivery address
       // is sent inline (a saved id isn't required).
-      const orderData: CreateOrderParams = {
-        product: product._id,
-        quantity: state.quantity,
+      const variantIndex = selectedVariant
+        ? product.type?.findIndex(
+            (v) => v === selectedVariant || JSON.stringify(v) === JSON.stringify(selectedVariant)
+          )
+        : undefined;
+      const orderData: CreateFoodOrderParams = {
+        vertical: "food",
+        items: [
+          {
+            product: product._id,
+            quantity: state.quantity,
+            variantIndex: variantIndex != null && variantIndex >= 0 ? variantIndex : undefined,
+          },
+        ],
+        fulfilment: "delivery",
         quoteId: state.selectedLogistics?.quoteId ?? "",
         deliveryAddress: {
           label: addr.label,
@@ -425,7 +437,7 @@ export const PurchaseSectionProvider: React.FC<
     } finally {
       updateState({ isProcessing: false });
     }
-  }, [product, state.selectedAddress, state.selectedLogistics, state.quantity, createOrder, refreshTokenBalance, navigate, updateState]);
+  }, [product, selectedVariant, state.selectedAddress, state.selectedLogistics, state.quantity, createOrder, refreshTokenBalance, navigate, updateState]);
 
   // Buy just creates the order. Payment (and any token swap it needs) happens
   // on the order page, so we only gate on affordability in the one truly
@@ -588,6 +600,7 @@ export const PurchaseSectionBody: React.FC = () => {
           quantity={state.quantity}
           selectedProvider={state.selectedLogistics}
           onProviderSelect={(p) => updateState({ selectedLogistics: p })}
+          currency={isFiat ? "NGN" : undefined}
         />
       )}
 

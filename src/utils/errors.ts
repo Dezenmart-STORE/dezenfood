@@ -269,6 +269,19 @@ function extractMessage(error: unknown): string {
 
   const err = error as Record<string, any>;
 
+  // RTK Query / fetchBaseQuery error: { status, data: { message, errors[] } }.
+  // Without this the fallback below stringifies to "[object Object]".
+  if (err.data && typeof err.data === "object") {
+    const d = err.data as Record<string, any>;
+    const first = Array.isArray(d.errors) ? d.errors[0] : undefined;
+    const detail = first?.message ?? (typeof first === "string" ? first : undefined);
+    const msg = typeof d.message === "string" ? d.message : undefined;
+    if (msg && detail && detail !== msg) return `${msg}: ${detail}`;
+    if (msg || detail) return (msg ?? detail) as string;
+  }
+  if (typeof err.data === "string" && err.data) return err.data;
+  if (typeof err.error === "string" && err.error) return err.error;
+
   // Viem ContractFunctionExecutionError: the decoded custom Solidity error name
   // lives at cause.data.errorName (e.g. "InvalidLogisticsProvider").
   // Include args so patterns like InsufficientQuantity(1,0) are fully visible.
@@ -286,7 +299,7 @@ function extractMessage(error: unknown): string {
   if (err.shortMessage) return err.shortMessage;
   if (err.message) return err.message;
 
-  return String(error);
+  return "";
 }
 
 /**
