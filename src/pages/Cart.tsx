@@ -139,9 +139,13 @@ export default function Cart() {
         {vendor && (
           <p className="mt-1 text-sm text-gray-400">
             From{" "}
-            <Link to={`/vendors/${vendor.id}`} className="text-brand hover:underline">
-              {vendor.name}
-            </Link>
+            {vendor.profileId ? (
+              <Link to={`/vendors/${vendor.profileId}`} className="text-brand hover:underline">
+                {vendor.name}
+              </Link>
+            ) : (
+              vendor.name
+            )}
           </p>
         )}
 

@@ -34,7 +34,10 @@ export interface CartItem {
 }
 
 export interface CartVendor {
+  /** Seller's user id: what orders and the one-vendor-per-cart check use */
   id: string;
+  /** Vendor profile id: what the public storefront (/vendors/:id) expects */
+  profileId?: string;
   name: string;
   /** Kitchen / store location: origin for delivery quotes */
   state: string;
@@ -105,6 +108,7 @@ const cartSlice = createSlice({
       }
       state.vendor = {
         id: product.seller._id,
+        profileId: product.vendor,
         name: product.seller.name,
         state: product.state,
         lga: product.lga,

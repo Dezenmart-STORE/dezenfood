@@ -72,6 +72,8 @@ export interface Product extends FoodDetails {
   price: number;
   category: string;
   seller: { _id: string; name: string; rating: number; profileImage: string };
+  /** Vendor profile id (what /vendors/:id expects). NOT the seller's user id. Absent on legacy listings. */
+  vendor?: string;
   /** Optional - only vendors who also accept crypto have one. */
   sellerWalletAddress?: string;
   /** Price currency. Food listings are NGN; legacy listings are USD. */

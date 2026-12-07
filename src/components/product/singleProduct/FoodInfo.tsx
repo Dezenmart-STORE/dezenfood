@@ -74,9 +74,9 @@ const FoodInfo = ({ product }: { product: Product }) => {
         </p>
       )}
 
-      {product.seller?._id && (
+      {product.vendor && product.seller?.name && (
         <Link
-          to={`/vendors/${product.seller._id}`}
+          to={`/vendors/${product.vendor}`}
           className="inline-flex items-center gap-1 text-sm text-brand hover:text-brand-hover"
         >
           More from {product.seller.name} →
