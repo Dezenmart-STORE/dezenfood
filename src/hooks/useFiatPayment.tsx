@@ -95,7 +95,13 @@ export function useFiatPayment() {
 
   /** Poll the backend until it reports a final, provider-verified status. */
   const pollUntilSettled = useCallback(
-    (reference: string, onSettled?: (r: PaymentStatusResult) => void) => {
+    (
+      reference: string,
+      onSettled?: (r: PaymentStatusResult) => void,
+      // The callback page wants the "confirming" screen; the bank-transfer screen
+      // must stay on the account details while it waits, so it passes false.
+      showVerifying = true,
+    ) => {
       const startedAt = Date.now();
       const tick = async () => {
         if (stopped.current) return;
@@ -128,7 +134,7 @@ export function useFiatPayment() {
         }
         pollTimer.current = setTimeout(tick, POLL_MS);
       };
-      dispatch({ type: "VERIFYING" });
+      if (showVerifying) dispatch({ type: "VERIFYING" });
       void tick();
     },
     [fetchStatus],
@@ -150,7 +156,7 @@ export function useFiatPayment() {
 
         if (session.virtualAccount?.accountNumber) {
           dispatch({ type: "SESSION", session, step: "awaiting-transfer" });
-          pollUntilSettled(session.reference);
+          pollUntilSettled(session.reference, undefined, false);
           return;
         }
         if (!isSafeCheckoutUrl(session.checkoutUrl)) {
