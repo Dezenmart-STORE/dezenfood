@@ -5,6 +5,7 @@ import {
   useGetOrderByIdQuery,
   useGetProductByIdQuery,
   useUpdateOrderStatusMutation,
+  useCancelOrderMutation,
   useCreateReviewMutation,
   useGetOrderReviewQuery,
 } from "../store/api";
@@ -28,6 +29,7 @@ import type { OrderStatus } from "../utils/types";
 import { useCurrency } from "../context/CurrencyContext";
 import { useAuth } from "../context/AuthContext";
 import { calculateOrderTotal } from "../utils/format";
+import { getErrorMessage } from "../utils/errors";
 import {
   CHAIN_IDS,
   DEFAULT_LOGISTICS_PROVIDER,
@@ -84,6 +86,9 @@ const ViewOrderDetail = () => {
   });
 
   const [updateOrderStatus] = useUpdateOrderStatusMutation();
+  const [cancelOrder, { isLoading: cancelling }] = useCancelOrderMutation();
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const [cancelError, setCancelError] = useState("");
   const [showPayment, setShowPayment] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(null);
 
@@ -176,6 +181,18 @@ const ViewOrderDetail = () => {
       : []),
   ];
   const canPay = awaitingPayment && paymentOptions.length > 0;
+  // An unpaid order can be cancelled by the buyer; the backend releases the
+  // reserved stock. Nothing has been charged, so there is no refund.
+  const canCancelUnpaid = awaitingPayment && order.status?.toLowerCase() === "awaiting_payment";
+  const handleCancelUnpaid = async () => {
+    setCancelError("");
+    try {
+      await cancelOrder({ orderId: order._id, reason: "buyer_cancelled_before_payment" }).unwrap();
+      setConfirmingCancel(false);
+    } catch (e) {
+      setCancelError(getErrorMessage(e));
+    }
+  };
   const goBackFromCheckout = () => {
     if (paymentOptions.length > 1) setPaymentMethod(null);
     else setShowPayment(false);
@@ -428,6 +445,39 @@ const ViewOrderDetail = () => {
                   >
                     Pay Now
                   </button>
+                  {canCancelUnpaid && (
+                    confirmingCancel ? (
+                      <div className="mt-3 rounded-xl border border-red-800/40 bg-red-900/10 p-3">
+                        <p className="text-sm text-gray-300">Cancel this order? You haven't been charged.</p>
+                        <div className="mt-3 flex gap-2">
+                          <button
+                            onClick={() => { setConfirmingCancel(false); setCancelError(""); }}
+                            disabled={cancelling}
+                            className="flex-1 rounded-xl border border-[#292B30] bg-[#292B30] py-2.5 text-sm font-medium text-gray-300 hover:bg-[#373A3F] disabled:opacity-50"
+                          >
+                            Keep order
+                          </button>
+                          <button
+                            onClick={handleCancelUnpaid}
+                            disabled={cancelling}
+                            className="flex-1 rounded-xl bg-red-700 py-2.5 text-sm font-semibold text-white hover:bg-red-600 disabled:opacity-50"
+                          >
+                            {cancelling ? "Cancelling…" : "Yes, cancel"}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => setConfirmingCancel(true)}
+                        className="mt-2 w-full rounded-xl py-2.5 text-sm font-medium text-gray-400 transition-colors hover:bg-[#292B30] hover:text-red-400"
+                      >
+                        Cancel Order
+                      </button>
+                    )
+                  )}
+                  {cancelError && (
+                    <p role="alert" className="mt-2 text-xs text-red-400">{cancelError}</p>
+                  )}
                 </div>
               ) : !paymentMethod ? (
                 <>
