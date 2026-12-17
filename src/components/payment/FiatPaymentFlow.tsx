@@ -7,8 +7,10 @@ interface Props {
   orderId: string;
   /** Provider the buyer already picked on the method screen */
   provider: FiatProvider;
-  /** Server-computed amount due, NGN */
+  /** Server-computed order total, NGN */
   amount: number;
+  /** Provider's transfer fee the buyer adds on top (from /payments/methods) */
+  fee?: number;
   defaultEmail?: string;
   productName?: string;
   productImage?: string;
@@ -37,6 +39,7 @@ export default function FiatPaymentFlow({
   orderId,
   provider,
   amount,
+  fee = 0,
   defaultEmail,
   productName,
   productImage,
@@ -47,6 +50,7 @@ export default function FiatPaymentFlow({
   const [email, setEmail] = useState(defaultEmail ?? "");
   const [emailError, setEmailError] = useState("");
   const copy = PROVIDER_COPY[provider];
+  const toPay = amount + fee;
 
   const handlePay = () => {
     if (!/\S+@\S+\.\S+/.test(email)) {
@@ -64,9 +68,19 @@ export default function FiatPaymentFlow({
           {productImage && <img src={productImage} alt="" className="h-12 w-12 flex-shrink-0 rounded-lg object-cover" />}
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-white">{productName ?? "Your order"}</p>
-            <p className="text-lg font-bold text-white">{formatNaira(amount)}</p>
+            <p className="text-lg font-bold text-white">{formatNaira(toPay)}</p>
           </div>
         </div>
+
+        {fee > 0 && (
+          <dl className="space-y-1.5 rounded-xl border border-[#292B30] bg-[#1a1c20] p-3 text-sm">
+            <Row label="Order total" value={formatNaira(amount)} />
+            <Row label="Transfer fee" value={formatNaira(fee)} />
+            <div className="border-t border-[#292B30] pt-1.5">
+              <Row label="You pay" value={formatNaira(toPay)} />
+            </div>
+          </dl>
+        )}
 
         <div className="rounded-xl border border-[#292B30] bg-[#1a1c20] p-3">
           <p className="text-sm font-semibold text-white">{copy.label}</p>
@@ -92,7 +106,7 @@ export default function FiatPaymentFlow({
           onClick={handlePay}
           className="w-full rounded-xl bg-brand py-3.5 text-sm font-bold text-white transition-all hover:bg-brand-hover active:scale-[0.98]"
         >
-          Pay {formatNaira(amount)}
+          Pay {formatNaira(toPay)}
         </button>
       </div>
     );
@@ -111,6 +125,11 @@ export default function FiatPaymentFlow({
           <p className="mt-1 text-sm text-gray-400">
             Send exactly <strong className="text-white">{formatNaira(state.session.amount)}</strong> to this account. We'll confirm automatically.
           </p>
+          {!!state.session.fee && (
+            <p className="mt-1 text-xs text-gray-500">
+              Includes a {formatNaira(state.session.fee)} transfer fee. Sending less will not complete the order.
+            </p>
+          )}
           <dl className="mt-4 space-y-2 text-sm">
             {v.bankName && <Row label="Bank" value={v.bankName} />}
             {v.accountNumber && <Row label="Account number" value={v.accountNumber} mono />}

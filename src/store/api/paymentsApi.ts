@@ -20,6 +20,8 @@ export interface PaymentMethodInfo {
   label: string;
   blurb?: string;
   currencies?: string[];
+  /** Flat provider fee (NGN) the payer adds to the order total, e.g. Pandascrow's deposit fee. */
+  fee?: number;
 }
 
 export interface InitializeFiatPaymentParams {
@@ -44,7 +46,10 @@ export interface InitializeFiatPaymentResult {
     accountName?: string;
     expiresAt?: string;
   };
+  /** What to send: the order total plus `fee`. */
   amount: number;
+  /** Provider deposit fee included in `amount`. */
+  fee?: number;
   currency: string;
 }
 

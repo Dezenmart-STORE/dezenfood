@@ -168,7 +168,7 @@ const ViewOrderDetail = () => {
             id: m.provider as PaymentMethod,
             label: m.label,
             blurb: m.blurb ?? (m.provider === "pandascrow" ? "Escrow-protected" : "Card, bank transfer"),
-            summary: formatNaira(fiatDue),
+            summary: formatNaira(fiatDue + (m.fee ?? 0)),
           }))
       : []),
     ...(FEATURES.crypto && vendorRails.includes("crypto") && hasOnChainListing
@@ -535,6 +535,7 @@ const ViewOrderDetail = () => {
                     orderId={orderId!}
                     provider={paymentMethod as FiatProvider}
                     amount={fiatDue}
+                    fee={paymentMethods.find((m) => m.provider === paymentMethod)?.fee ?? 0}
                     defaultEmail={user?.email}
                     productName={order.items?.length ? `${order.items.length} item${order.items.length > 1 ? "s" : ""} from ${sellerName ?? "vendor"}` : order.product?.name}
                     productImage={order.items?.[0]?.image ?? order.product?.images?.[0]}
