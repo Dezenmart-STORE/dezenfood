@@ -393,6 +393,12 @@ export const PurchaseSectionProvider: React.FC<
       updateState({ purchaseError: "Please select a delivery address." });
       return;
     }
+    // The backend prices delivery from the chosen provider's quote, so one is required.
+    if (!state.selectedLogistics?.quoteId) {
+      updateState({ purchaseError: "Choose a delivery service above to continue." });
+      document.getElementById("delivery-service")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     updateState({ isProcessing: true, purchaseError: null });
     try {
       const addr = state.selectedAddress;
@@ -413,7 +419,7 @@ export const PurchaseSectionProvider: React.FC<
           },
         ],
         fulfilment: "delivery",
-        quoteId: state.selectedLogistics?.quoteId ?? "",
+        quoteId: state.selectedLogistics.quoteId,
         deliveryAddress: {
           label: addr.label,
           fullName: addr.fullName,
@@ -594,14 +600,16 @@ export const PurchaseSectionBody: React.FC = () => {
 
       {/* Logistics */}
       {state.selectedAddress && product && (
+        <div id="delivery-service" className="scroll-mt-24">
         <LogisticsProviderSelector
           product={product}
           deliveryAddress={state.selectedAddress}
           quantity={state.quantity}
           selectedProvider={state.selectedLogistics}
-          onProviderSelect={(p) => updateState({ selectedLogistics: p })}
+          onProviderSelect={(p) => updateState({ selectedLogistics: p, purchaseError: null })}
           currency={isFiat ? "NGN" : undefined}
         />
+        </div>
       )}
 
       {/* Soft payment hint (blocking reason is shown by the footer) */}

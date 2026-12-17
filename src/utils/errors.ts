@@ -220,11 +220,29 @@ const ERROR_PATTERNS: Array<{
     test: (s) =>
       s.includes("logistics provider before completing") ||
       s.includes("select a delivery option") ||
-      s.includes("no logistics provider"),
+      s.includes("no logistics provider") ||
+      // Backend validation: no quote means no delivery service was picked.
+      s.includes("quoteid"),
     result: {
       title: "Select Delivery",
-      message: "Please choose a delivery option first.",
-      suggestion: "Go back to the product page and select delivery.",
+      message: "Please choose a delivery service to continue.",
+    },
+  },
+  {
+    test: (s) => s.includes("deliveryaddress"),
+    result: {
+      title: "Add an Address",
+      message: "Please add or select a delivery address to continue.",
+    },
+  },
+  // Any other request-validation message from the API ("Validation failed:
+  // \"body.x\" is not allowed to be empty") is for developers, not buyers.
+  {
+    test: (s) => s.includes("validationfailed") || /"(body|query|params)\./.test(s),
+    result: {
+      title: "Missing Details",
+      message: "Some details are missing or invalid.",
+      suggestion: "Check the form and try again.",
     },
   },
   {
