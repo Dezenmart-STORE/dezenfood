@@ -28,6 +28,8 @@ export type FiatPaymentStep =
 export const PENDING_PAYMENT_KEY = "dezenfoods_pending_payment";
 const POLL_MS = 4000;
 const POLL_MAX_MS = 10 * 60 * 1000;
+/** Consecutive failed status checks (network / 5xx / timeout) before giving up. */
+const MAX_POLL_FAILURES = 5;
 
 interface State {
   step: FiatPaymentStep;
@@ -79,6 +81,7 @@ export function useFiatPayment() {
   const [fetchStatus] = useLazyGetPaymentStatusQuery();
   const pollTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const stopped = useRef(false);
+  const activePoll = useRef(0);
 
   useEffect(() => {
     stopped.current = false;
@@ -90,6 +93,7 @@ export function useFiatPayment() {
 
   const reset = useCallback(() => {
     if (pollTimer.current) clearTimeout(pollTimer.current);
+    activePoll.current++; // drop any poll still waiting on a response
     dispatch({ type: "RESET" });
   }, []);
 
@@ -101,12 +105,50 @@ export function useFiatPayment() {
       // The callback page wants the "confirming" screen; the bank-transfer screen
       // must stay on the account details while it waits, so it passes false.
       showVerifying = true,
+      // How long to keep waiting. A bank transfer can legitimately take until
+      // the one-time account expires, so that screen passes its expiry.
+      maxWaitMs = POLL_MAX_MS,
     ) => {
+      // Only one poll loop at a time: a second call (StrictMode remount, retry)
+      // replaces the first instead of running alongside it.
+      if (pollTimer.current) clearTimeout(pollTimer.current);
+      const pollId = ++activePoll.current;
+      const isCurrent = () => !stopped.current && activePoll.current === pollId;
+
       const startedAt = Date.now();
+      let failures = 0;
       const tick = async () => {
-        if (stopped.current) return;
+        if (!isCurrent()) return;
         const res = await fetchStatus(reference, false);
-        if (stopped.current) return;
+        if (!isCurrent()) return;
+
+        if (res.error) {
+          const code = (res.error as { status?: unknown }).status;
+          // The backend answers 404 both for an unknown reference and for a
+          // payment that belongs to someone else (e.g. the session expired).
+          // Retrying will never fix either, so stop instead of spinning.
+          if (code === 404 || code === 401 || code === 403) {
+            dispatch({
+              type: "ERROR",
+              error:
+                code === 404
+                  ? "We couldn't find this payment. If you've paid, check your order - it updates automatically once the money arrives."
+                  : "Your session has expired. Log in again and open your order to see its payment status.",
+            });
+            return;
+          }
+          // Network blips / 5xx / timeouts: keep trying, but not silently forever.
+          if (++failures >= MAX_POLL_FAILURES) {
+            dispatch({
+              type: "ERROR",
+              error: "We can't reach the server to confirm your payment. If money left your account it will be applied to your order automatically - check your order in a few minutes.",
+            });
+            return;
+          }
+          pollTimer.current = setTimeout(tick, POLL_MS);
+          return;
+        }
+        failures = 0;
         const data = res.data;
         if (data?.status === "success") {
           try { sessionStorage.removeItem(PENDING_PAYMENT_KEY); } catch { /* noop */ }
@@ -125,7 +167,7 @@ export function useFiatPayment() {
           onSettled?.(data);
           return;
         }
-        if (Date.now() - startedAt > POLL_MAX_MS) {
+        if (Date.now() - startedAt > maxWaitMs) {
           dispatch({
             type: "ERROR",
             error: "We haven't received confirmation yet. If money left your account it will be applied to your order automatically - check your order in a few minutes.",
@@ -156,7 +198,11 @@ export function useFiatPayment() {
 
         if (session.virtualAccount?.accountNumber) {
           dispatch({ type: "SESSION", session, step: "awaiting-transfer" });
-          pollUntilSettled(session.reference, undefined, false);
+          // Wait until the account expires (plus a little grace for a late
+          // transfer); the backend reports "expired" itself after that.
+          const expiresAt = Date.parse(session.virtualAccount.expiresAt ?? "");
+          const untilExpiry = Number.isFinite(expiresAt) ? expiresAt - Date.now() + 2 * 60 * 1000 : 0;
+          pollUntilSettled(session.reference, undefined, false, Math.max(untilExpiry, POLL_MAX_MS));
           return;
         }
         if (!isSafeCheckoutUrl(session.checkoutUrl)) {

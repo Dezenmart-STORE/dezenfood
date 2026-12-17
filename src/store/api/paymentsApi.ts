@@ -61,6 +61,13 @@ export interface PaymentStatusResult {
 /** The backend's payments API serves DezenMart, DezenFoods and DezenExpress; this app is DezenFoods. */
 const PAYMENT_PRODUCT = 'dezenfood';
 
+/**
+ * fetch has no timeout of its own: a request that never answers would leave the
+ * payment screen spinning forever. The backend gives up on the provider after
+ * 20s, so allow a little more than that.
+ */
+const PAYMENT_REQUEST_TIMEOUT_MS = 30_000;
+
 const unwrap = <T,>(res: unknown): T => {
   const r = res as { data?: T } | T;
   return ((r as { data?: T })?.data ?? r) as T;
@@ -84,13 +91,17 @@ export const paymentsApi = baseApi.injectEndpoints({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: { product: PAYMENT_PRODUCT, ...body },
+        timeout: PAYMENT_REQUEST_TIMEOUT_MS,
       }),
       transformResponse: (res: unknown) => unwrap<InitializeFiatPaymentResult>(res),
     }),
 
     // Never cached: the status must always be the backend's latest verified view.
     getPaymentStatus: builder.query<PaymentStatusResult, string>({
-      query: (reference) => `/payments/${encodeURIComponent(reference)}/status`,
+      query: (reference) => ({
+        url: `/payments/${encodeURIComponent(reference)}/status`,
+        timeout: PAYMENT_REQUEST_TIMEOUT_MS,
+      }),
       transformResponse: (res: unknown) => unwrap<PaymentStatusResult>(res),
       keepUnusedDataFor: 0,
     }),
